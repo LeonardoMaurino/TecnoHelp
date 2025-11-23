@@ -1,122 +1,133 @@
-import {
-  makeWASocket,
+import makeWASocket, {
+  Browsers,
   useMultiFileAuthState,
   DisconnectReason,
-  fetchLatestBaileysVersion
+  fetchLatestWaWebVersion,
 } from "@whiskeysockets/baileys";
-import { Boom } from "@hapi/boom";
-import P from "pino";
 import qrcode from "qrcode-terminal";
+import { Boom } from "@hapi/boom";
 
-
+// fetch para comunicação com Flask
 const fetch = (...args) =>
   import("node-fetch").then(({ default: fetch }) => fetch(...args));
 
-async function startBot() {
-  const { state, saveCreds } = await useMultiFileAuthState("./auth");
-  const { version } = await fetchLatestBaileysVersion();
+const CONNECTION_TYPE = "QR"; // ou "NUMBER"
+const PHONE_NUMBER = "5561990000000"; // formato E.164
+const USE_LATEST_VERSION = true;
 
+export const initWASocket = async () => {
+  console.clear();
+  console.log("🚀 Iniciando bot Baileys...");
+
+  // Carregar estado de autenticação
+  const { state, saveCreds } = await useMultiFileAuthState("./auth");
+
+  // Pegar última versão do WA Web
+  const { version, isLatest } = await fetchLatestWaWebVersion();
+  console.log(
+    `📦 Usando versão WA Web: ${version.join(".")}${
+      isLatest ? " (mais recente)" : " (desatualizado)"
+    }`
+  );
+
+  // Criar socket
   const sock = makeWASocket({
-    version,
-    logger: P({ level: "silent" }),
-    printQRInTerminal: false,
     auth: state,
-    browser: ["Bot Baileys", "Chrome", "1.0.0"]
+    printQRInTerminal: false,
+    version: USE_LATEST_VERSION ? version : undefined,
+    browser:
+      CONNECTION_TYPE === "NUMBER"
+        ? Browsers.ubuntu("Chrome")
+        : Browsers.appropriate("Desktop"),
   });
 
-  // ==============================
-  //    CONEXÃO E QR CODE
-  // ==============================
-  sock.ev.on("connection.update", (update) => {
+  // LOGIN VIA NÚMERO (PAIRING CODE)
+  if (CONNECTION_TYPE === "NUMBER" && !sock.authState.creds.registered) {
+    try {
+      const code = await sock.requestPairingCode(PHONE_NUMBER);
+      console.log("📲 Seu código de pareamento:");
+      console.log(code);
+    } catch (err) {
+      console.log("❌ Erro ao gerar pairing code:", err);
+    }
+  }
+
+  // CONEXÃO
+  sock.ev.on("connection.update", async (update) => {
     const { connection, lastDisconnect, qr } = update;
 
-    if (qr) {
+    if (qr && CONNECTION_TYPE === "QR") {
       console.clear();
       console.log("📱 Escaneie o QR abaixo:");
       qrcode.generate(qr, { small: true });
     }
 
-    if (connection === "close") {
-      const reason = new Boom(lastDisconnect?.error)?.output?.statusCode;
-      const shouldReconnect = reason !== DisconnectReason.loggedOut;
-      console.log("⚠️ Conexão encerrada:", reason, "→ Reconnect:", shouldReconnect);
-      if (shouldReconnect) startBot();
-    } else if (connection === "open") {
+    if (connection === "open") {
       console.log("✅ Bot conectado com sucesso!");
+    }
+
+    if (connection === "close") {
+      const code = new Boom(lastDisconnect?.error)?.output?.statusCode;
+      const shouldReconnect = code !== DisconnectReason.loggedOut;
+
+      console.log("⚠️ Conexão fechada:", code);
+
+      if (shouldReconnect) {
+        console.log("🔄 Tentando reconectar...");
+        setTimeout(() => initWASocket(), 3000);
+      } else {
+        console.log("❌ Sessão inválida. Apague a pasta auth.");
+      }
     }
   });
 
+  // Salvar credenciais sempre que mudarem
   sock.ev.on("creds.update", saveCreds);
 
-  // ==============================
-  //   MENSAGENS RECEBIDAS
-  // ==============================
+  // RECEBIMENTO DE MENSAGENS (somente novas)
   sock.ev.on("messages.upsert", async (msg) => {
-    if (msg.type !== "notify") return; // teste ignorar duplicatas
+    if (msg.type !== "notify") return; // Ignora histórico
+
     const m = msg.messages[0];
-    if (!m.message || m.key.fromMe) return;
+    if (!m.message || m.key.fromMe) return; // Ignora mensagens do próprio bot
 
     const sender = m.key.remoteJid;
-    const text =
+
+    // Ignorar mensagens antigas (antes da conexão)
+    const messageTimestamp = m.messageTimestamp;
+    const nowTimestamp = Math.floor(Date.now() / 1000);
+    if (messageTimestamp < nowTimestamp - 10) return;
+
+    const texto =
       m.message.conversation ||
       m.message.extendedTextMessage?.text ||
       "";
 
-    //console.log("======================================");
-    //console.log(` Nova mensagem recebida de: ${sender}`);
-    //console.log(` Conteúdo: ${text}`);
-    //console.log("======================================");
+    console.log("💬 Recebido:", texto);
 
-    // TESTE: responde imediatamente (para ver se o envio funciona)
-    //try {
-    //  await sock.sendMessage(sender, { text: "✅ Mensagem recebida! Processando..." });
-    //  console.log("📤 Mensagem de confirmação enviada.");
-    //} catch (err) {
-    //  console.error("❌ Erro ao enviar mensagem de confirmação:", err);
-    //}
-
-    // ==============================
-    //   COMUNICAÇÃO COM O FLASK
-    // ==============================
+    // Enviar para Flask
     try {
-      const resposta = await fetch("http://127.0.0.1:5000/mensagem", {
+      const resp = await fetch("http://127.0.0.1:5000/mensagem", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ usuario: sender, mensagem: text })
+        body: JSON.stringify({ usuario: sender, mensagem: texto }),
       });
 
-      console.log("Status da API Flask:", resposta.status);
+      const raw = await resp.text();
+      const data = JSON.parse(raw);
 
-      const texto = await resposta.text();
-      console.log("Corpo retornado pelo Flask:", texto);
-
-      let data;
-      try {
-        data = JSON.parse(texto);
-      } catch {
-        throw new Error("O Flask não retornou JSON válido!");
+      if (data.resposta) {
+        await sock.sendMessage(sender, { text: data.resposta });
+        console.log("🤖 Resposta enviada!");
       }
-
-      if (!data.resposta) {
-        throw new Error("O campo 'resposta' não veio no JSON do Flask!");
-      }
-
-      // ==============================
-      //    ENVIO DA RESPOSTA
-      // ==============================
-      await sock.sendMessage(sender, { text: data.resposta });
-      console.log(`🤖 Resposta enviada ao usuário: ${data.resposta}`);
     } catch (err) {
-      console.error("❌ Erro ao comunicar com Flask ou enviar resposta:", err);
-      try {
-        await sock.sendMessage(sender, {
-          text: "⚠️ Erro ao processar sua mensagem, tente novamente."
-        });
-      } catch (sendErr) {
-        console.error("❌ Falha ao enviar mensagem de erro:", sendErr);
-      }
+      console.log("❌ Erro enviando para Flask:", err);
+      await sock.sendMessage(sender, {
+        text: "⚠️ Ocorreu um erro ao processar sua mensagem.",
+      });
     }
   });
-}
+};
 
-startBot();
+// Inicializa o bot
+initWASocket();

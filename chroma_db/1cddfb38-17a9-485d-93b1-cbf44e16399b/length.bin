@@ -1,1 +1,16 @@
-invalid type: string "ão”. \n \n \n \n \nObservações:  \n \n1) O neutro pode ser ou não distribuído; \n \nFig.A = sem aterramento; \nFig.B = alimentação aterrada através de impedância; \nFig.B1 = massas aterradas em eletrodos separados e independentes do eletrodo de aterramento \nda alimentação; \nTT, optar \npelo sistema TN-S; \nem relação à terra:  \n \nnAUXILIAR  NA \n \n \n 22n
+invalid type: string "ão”. \n \n \n \n \nObservações:  \n \n1) O neutro pode ser ou não distribuído; \n \nFig.A = sem aterramento; \nFig.B = alimentação aterrada através de impedância; \nFig.B1 = massas aterradas em eletrodos separados e independentes do eletrodo de aterramento \nda alimentação; \nTT, optar \npelo sistema TN-S; \nndições diferentes das normais de trabalho. \n \nena . Seu efeito é o mesmo de desligar e religar o controle, ou seja, sempre 
+que pressionada reinicializará o software do servoconversor. 
+1 
+ 
+2 
+ 
+3 
+4 
+5 
+15 
+6 
+7 
+ 
+8 
+14 13 12  11 10 9 
+REVIS
