@@ -7,6 +7,9 @@ import chromadb
 from sentence_transformers import SentenceTransformer
 import json
 import sys
+from dotenv import load_dotenv
+import os
+load_dotenv()
 sys.stdout.reconfigure(encoding='utf-8')
 
 # === CONFIGURAÇÕES ===
@@ -19,7 +22,9 @@ DB_CONFIG = {
     'password': 'lain',
 }
 
-GROQ_API_KEY = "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"
+
+
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 GROQ_MODEL = "llama-3.3-70b-versatile"
 
 # === Inicializa modelo de embeddings e banco vetorial Chroma ===
