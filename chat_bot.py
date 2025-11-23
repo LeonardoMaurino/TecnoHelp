@@ -19,7 +19,7 @@ DB_CONFIG = {
     'password': 'lain',
 }
 
-GROQ_API_KEY = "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"
+GROQ_API_KEY = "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"
 GROQ_MODEL = "llama-3.3-70b-versatile"
 
 # === Inicializa modelo de embeddings e banco vetorial Chroma ===
