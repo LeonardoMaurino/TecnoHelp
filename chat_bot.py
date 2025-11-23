@@ -34,7 +34,7 @@ colecao = chroma_client.get_or_create_collection("documentos_pdf")
 
 INDEX_LOG = os.path.join("chroma_db", "indexados.json")
 
-# ===---------------------------------------------------------===
+# ===-------------------------------------------------------===
 
 def get_db_conn():
     return psycopg2.connect(**DB_CONFIG)
