@@ -3,6 +3,7 @@
   "dependencies": {
     "@adiwajshing/baileys": "^5.0.0",
     "@whiskeysockets/baileys": "^7.0.0-rc.9",
+    "node-fetch": "^3.3.2",
     "qrcode-terminal": "^0.12.0"
   }
 }

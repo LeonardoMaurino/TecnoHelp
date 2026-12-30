@@ -7,19 +7,25 @@ import chromadb
 from sentence_transformers import SentenceTransformer
 import json
 import sys
+from dotenv import load_dotenv
 sys.stdout.reconfigure(encoding='utf-8')
 
 # === CONFIGURAÇÕES ===
+# Chave e senha ficam no arquivo .env (veja o .env.example)
+load_dotenv()
+
 app = Flask(__name__)
 
 DB_CONFIG = {
-    'host': 'localhost',
-    'dbname': 'postgres',
-    'user': 'postgres',
-    'password': 'lain',
+    'host': os.getenv('DB_HOST', 'localhost'),
+    'dbname': os.getenv('DB_NAME', 'postgres'),
+    'user': os.getenv('DB_USER', 'postgres'),
+    'password': os.getenv('DB_PASSWORD'),
 }
 
-GROQ_API_KEY = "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"
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+if not GROQ_API_KEY:
+    sys.exit("Falta a GROQ_API_KEY. Copie o .env.example para .env e preencha.")
 GROQ_MODEL = "llama-3.3-70b-versatile"
 
 # === Inicializa modelo de embeddings e banco vetorial Chroma ===
